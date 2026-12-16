@@ -11,16 +11,23 @@ form.addEventListener('submit', async (event) => {
 
   submitBtn.disabled = true;
   try {
-    // ATTENTION : cet endpoint n'existe pas encore dans player-service.
-    // Contrat attendu : { "token": "<JWT>", "id": "<uuid>", "username": "<pseudo>" }
     const data = await apiRequest(CONFIG.PLAYER_SERVICE_URL, '/players/login', {
       method: 'POST',
+      auth: false,
       body: JSON.stringify({ email, password }),
     });
-    saveSession(data.token, { id: data.id, username: data.username });
+    saveSession(data.token, {
+      id: data.id,
+      username: data.username,
+      admin: Boolean(data.admin),
+    });
     location.href = 'dashboard.html';
   } catch (err) {
-    showMessage(message, err.status === 401 ? 'Identifiants incorrects ou compte banni.' : (err.status ? err.message : 'Impossible de joindre le serveur.'));
+    const text =
+        err.status === 401 ? 'Identifiants incorrects.' :
+            err.status === 403 ? 'Ce compte est banni.' :
+                (err.status ? err.message : 'Impossible de joindre le serveur.');
+    showMessage(message, text);
     submitBtn.disabled = false;
   }
 });

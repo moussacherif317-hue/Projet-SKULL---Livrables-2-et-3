@@ -1,5 +1,5 @@
 const TOKEN_KEY = 'skull_token';
-const USER_KEY = 'skull_user'; // { id, username }
+const USER_KEY = 'skull_user'; // { id, username, admin }
 
 function getToken() { return localStorage.getItem(TOKEN_KEY); }
 function getUser() {
@@ -17,19 +17,17 @@ function clearSession() {
 }
 
 // Appel HTTP générique.
-// - ajoute le JWT (Authorization) si présent
-// - ajoute X-User-Id / X-Username, attendus par game-service
+// - ajoute le JWT (Authorization: Bearer <token>) sauf si options.auth === false
 async function apiRequest(baseUrl, path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  const { auth = true, headers: customHeaders, ...fetchOptions } = options;
+  const headers = { 'Content-Type': 'application/json', ...(customHeaders || {}) };
   const token = getToken();
-  const user = getUser();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  if (user) {
-    headers['X-User-Id'] = user.id;
-    headers['X-Username'] = user.username;
+
+  if (token && auth !== false) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(baseUrl + path, { ...options, headers });
+  const res = await fetch(baseUrl + path, { ...fetchOptions, headers });
   const text = await res.text();
 
   let data = null;

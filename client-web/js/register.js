@@ -19,6 +19,7 @@ form.addEventListener('submit', async (event) => {
     // POST /players -> { id, email, username }
     await apiRequest(CONFIG.PLAYER_SERVICE_URL, '/players', {
       method: 'POST',
+      auth: false,
       body: JSON.stringify({ email, username, password }),
     });
     showMessage(message, 'Compte créé ! Redirection vers la connexion...', 'success');

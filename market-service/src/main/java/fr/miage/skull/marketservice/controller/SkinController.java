@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.util.List;
 import java.util.UUID;
@@ -49,8 +51,10 @@ public class SkinController {
         return skins.findAll().stream().map(SkinController::toView).toList();
     }
 
-    @PostMapping("/users/{userId}/skins/{skinId}")
-    public OwnedSkinView buy(@PathVariable UUID userId, @PathVariable UUID skinId) {
+    @PostMapping("/me/skins/{skinId}")
+    public OwnedSkinView buy(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID skinId) {
+        UUID userId = UUID.fromString(jwt.getSubject());
+
         Skin skin = skins.findById(skinId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Skin inconnu"));
         if (userSkins.findByUserIdAndSkinId(userId, skinId).isPresent()) {
@@ -64,17 +68,19 @@ public class SkinController {
         return new OwnedSkinView(skin.getId(), skin.getName(), false);
     }
 
-    @GetMapping("/users/{userId}/skins")
+    @GetMapping("/me/skins")
     @Transactional(readOnly = true)
-    public List<OwnedSkinView> owned(@PathVariable UUID userId) {
+    public List<OwnedSkinView> owned(@AuthenticationPrincipal Jwt jwt) {
+        UUID userId = UUID.fromString(jwt.getSubject());
         return userSkins.findByUserId(userId).stream()
                 .map(us -> new OwnedSkinView(us.getSkin().getId(), us.getSkin().getName(), us.isEquipped()))
                 .toList();
     }
 
-    @PutMapping("/users/{userId}/skins/{skinId}/equip")
+    @PutMapping("/me/skins/{skinId}/equip")
     @Transactional
-    public OwnedSkinView equip(@PathVariable UUID userId, @PathVariable UUID skinId) {
+    public OwnedSkinView equip(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID skinId) {
+        UUID userId = UUID.fromString(jwt.getSubject());
         UserSkin target = userSkins.findByUserIdAndSkinId(userId, skinId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Skin non possédé"));
         userSkins.findByUserIdAndEquippedTrue(userId).ifPresent(cur -> cur.setEquipped(false));

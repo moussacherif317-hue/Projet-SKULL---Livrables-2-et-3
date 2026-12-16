@@ -8,6 +8,8 @@ import fr.miage.skull.playerservice.repository.ReportRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.time.Instant;
 import java.util.List;
@@ -17,7 +19,7 @@ import java.util.UUID;
 @RequestMapping("/reports")
 public class ReportController {
 
-    record CreateReport(UUID reporterId, UUID reportedId, UUID gameId, String reason) {}
+    record CreateReport(UUID reportedId, UUID gameId, String reason) {}
     record ReportView(UUID id, UUID reporterId, String reporterName,
                       UUID reportedId, String reportedName,
                       UUID gameId, String reason, Instant date, ReportStatus status) {}
@@ -32,11 +34,15 @@ public class ReportController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ReportView create(@RequestBody CreateReport req) {
+    public ReportView create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateReport req) {
         if (req.reason() == null || req.reason().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Raison requise");
         }
-        Player reporter = players.findById(req.reporterId())
+        UUID reporterId = UUID.fromString(jwt.getSubject());
+        if (reporterId.equals(req.reportedId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vous ne pouvez pas vous signaler");
+        }
+        Player reporter = players.findById(reporterId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Signaleur inconnu"));
         Player reported = players.findById(req.reportedId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Joueur signalé inconnu"));

@@ -3,6 +3,8 @@ package fr.miage.skull.gameservice.controller;
 import fr.miage.skull.gameservice.service.LobbyService;
 import fr.miage.skull.gameservice.service.LobbyService.GameView;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,12 +23,13 @@ public class GameController {
         this.lobby = lobby;
     }
 
+    private static UUID userId(Jwt jwt) { return UUID.fromString(jwt.getSubject()); }
+    private static String username(Jwt jwt) { return jwt.getClaimAsString("username"); }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public GameView create(@RequestHeader("X-User-Id") UUID userId,
-                           @RequestHeader("X-Username") String username,
-                           @RequestBody CreateGame req) {
-        return lobby.create(userId, username, req.maxPlayers(), req.aiCount(), req.skinId());
+    public GameView create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateGame req) {
+        return lobby.create(userId(jwt), username(jwt), req.maxPlayers(), req.aiCount(), req.skinId());
     }
 
     @GetMapping
@@ -40,16 +43,14 @@ public class GameController {
     }
 
     @PostMapping("/{id}/join")
-    public GameView join(@PathVariable UUID id,
-                         @RequestHeader("X-User-Id") UUID userId,
-                         @RequestHeader("X-Username") String username,
+    public GameView join(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt,
                          @RequestBody(required = false) JoinGame req) {
-        return lobby.join(id, userId, username, req == null ? null : req.skinId());
+        return lobby.join(id, userId(jwt), username(jwt), req == null ? null : req.skinId());
     }
 
     @PostMapping("/{id}/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void leave(@PathVariable UUID id, @RequestHeader("X-User-Id") UUID userId) {
-        lobby.leave(id, userId);
+    public void leave(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        lobby.leave(id, userId(jwt));
     }
 }

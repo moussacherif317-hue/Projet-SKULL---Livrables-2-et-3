@@ -1,9 +1,12 @@
 package fr.miage.skull.playerservice.controller;
 
+import fr.miage.skull.playerservice.config.TokenService;
 import fr.miage.skull.playerservice.model.Player;
 import fr.miage.skull.playerservice.repository.PlayerRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,10 +24,12 @@ public class PlayerController {
 
     private final PlayerRepository repo;
     private final PasswordEncoder encoder;
+    private final TokenService tokens;
 
-    public PlayerController(PlayerRepository repo, PasswordEncoder encoder) {
+    public PlayerController(PlayerRepository repo, PasswordEncoder encoder, TokenService tokens) {
         this.repo = repo;
         this.encoder = encoder;
+        this.tokens = tokens;
     }
 
     @PostMapping
@@ -48,8 +53,7 @@ public class PlayerController {
         p.setPassword(encoder.encode(req.password()));
         p.setAdmin(false);
         p.setBanned(false);
-        p = repo.save(p);
-        return toView(p);
+        return toView(repo.save(p));
     }
 
     @PostMapping("/login")
@@ -62,8 +66,13 @@ public class PlayerController {
         if (p.isBanned()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte banni");
         }
-        String token = "skull-" + UUID.randomUUID();
-        return new LoginResponse(p.getId(), p.getEmail(), p.getUsername(), p.isAdmin(), token);
+        return new LoginResponse(p.getId(), p.getEmail(), p.getUsername(), p.isAdmin(), tokens.issue(p));
+    }
+
+    @GetMapping("/me")
+    public PlayerView me(@AuthenticationPrincipal Jwt jwt) {
+        return repo.findById(UUID.fromString(jwt.getSubject())).map(PlayerController::toView)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Joueur inconnu"));
     }
 
     @GetMapping
@@ -71,34 +80,23 @@ public class PlayerController {
         return repo.findAll().stream().map(PlayerController::toView).toList();
     }
 
-    // --- Bannir (admin seulement) ---
     @PutMapping("/{id}/ban")
-    public PlayerView ban(@PathVariable UUID id, @RequestHeader("X-User-Id") UUID callerId) {
-        requireAdmin(callerId);
+    public PlayerView ban(@PathVariable UUID id) {
         Player target = repo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Joueur inconnu"));
+        if (target.isAdmin()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Impossible de bannir un administrateur");
+        }
         target.setBanned(true);
-        repo.save(target);
-        return toView(target);
+        return toView(repo.save(target));
     }
 
-    // --- Débannir (admin seulement) ---
     @PutMapping("/{id}/unban")
-    public PlayerView unban(@PathVariable UUID id, @RequestHeader("X-User-Id") UUID callerId) {
-        requireAdmin(callerId);
+    public PlayerView unban(@PathVariable UUID id) {
         Player target = repo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Joueur inconnu"));
         target.setBanned(false);
-        repo.save(target);
-        return toView(target);
-    }
-
-    private void requireAdmin(UUID callerId) {
-        Player caller = repo.findById(callerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur inconnu"));
-        if (!caller.isAdmin()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Action réservée aux admins");
-        }
+        return toView(repo.save(target));
     }
 
     private static PlayerView toView(Player p) {

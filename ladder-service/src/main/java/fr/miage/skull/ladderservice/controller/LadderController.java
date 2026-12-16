@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.time.Instant;
 import java.util.List;
@@ -59,13 +61,6 @@ public class LadderController {
         return records.findHistoryOfUser(userId).stream().map(LadderController::toView).toList();
     }
 
-    @GetMapping("/games/{gameId}/result")
-    @Transactional(readOnly = true)
-    public GameView detail(@PathVariable UUID gameId) {
-        return records.findDetailByGameId(gameId).map(LadderController::toView)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Partie inconnue"));
-    }
-
     @GetMapping("/users/{userId}/stats")
     public StatsView userStats(@PathVariable UUID userId) {
         PlayerStats s = stats.findById(userId)
@@ -88,5 +83,31 @@ public class LadderController {
                     return new RankingEntry(i + 1, s.getUserId(), s.getUsername(),
                             s.getGamesPlayed(), s.getWins(), s.ratio());
                 }).toList();
+    }
+
+    @GetMapping("/me/history")
+    @Transactional(readOnly = true)
+    public List<GameView> myHistory(@AuthenticationPrincipal Jwt jwt) {
+        return history(UUID.fromString(jwt.getSubject()));
+    }
+
+    @GetMapping("/me/stats")
+    public StatsView myStats(@AuthenticationPrincipal Jwt jwt) {
+        return userStats(UUID.fromString(jwt.getSubject()));
+    }
+
+    @GetMapping("/games/{gameId}/result")
+    @Transactional(readOnly = true)
+    public GameView detail(@PathVariable UUID gameId, @AuthenticationPrincipal Jwt jwt) {
+        GameRecord r = records.findDetailByGameId(gameId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Partie inconnue"));
+        List<String> roles = jwt.getClaimAsStringList("roles");
+        boolean admin = roles != null && roles.contains("ADMIN");
+        boolean participant = r.getPlayers().stream()
+                .anyMatch(p -> jwt.getSubject().equals(String.valueOf(p.getUserId())));
+        if (!admin && !participant) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cette partie ne vous concerne pas");
+        }
+        return toView(r);
     }
 }

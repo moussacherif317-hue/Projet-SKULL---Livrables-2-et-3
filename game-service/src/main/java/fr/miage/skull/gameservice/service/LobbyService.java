@@ -18,7 +18,7 @@ public class LobbyService {
     public static final int MIN_PLAYERS = 3;
     public static final int MAX_PLAYERS = 6;
 
-    public record PlayerView(String username, boolean ai, int seat, boolean left) {}
+    public record PlayerView(UUID userId, String username, boolean ai, int seat, boolean left) {}
     public record GameView(UUID id, GameStatus status, int maxPlayers, int aiCount,
                            int humanSlots, int humansJoined, UUID creatorId,
                            List<PlayerView> players) {}
@@ -142,7 +142,7 @@ public class LobbyService {
         return new GameView(g.getId(), g.getStatus(), g.getMaxPlayers(), g.getAiCount(),
                 g.humanSlots(), g.humanCount(), g.getCreatorId(),
                 g.getPlayerGames().stream()
-                        .map(p -> new PlayerView(p.getUsername(), p.controlledByAi(), p.getSeat(), p.isHasLeft()))
+                        .map(p -> new PlayerView(p.getUserId(), p.getUsername(), p.controlledByAi(), p.getSeat(), p.isHasLeft()))
                         .toList());
     }
 }
