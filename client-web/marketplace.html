@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skull - Marketplace</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <header><h1>SKULL</h1></header>
+  <main>
+    <nav class="nav">
+      <a href="dashboard.html">Tableau de bord</a>
+      <a href="history.html">Historique</a>
+      <a href="ranking.html">Classement</a>
+      <a href="marketplace.html">Marketplace</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <div class="card">
+      <h2>Marketplace</h2>
+      <div id="message" class="message" hidden></div>
+      <div id="skins" class="skin-grid"></div>
+      <div id="purchase" hidden>
+        <h3>Acheter : <span id="purchase-name"></span></h3>
+        <p class="challenge" id="challenge-text"></p>
+        <form id="purchase-form">
+          <label>Résultat de l'opération
+            <input type="number" id="answer" required>
+          </label>
+          <div class="actions">
+            <button type="submit">Valider l'achat</button>
+            <button type="button" id="cancel-btn" class="secondary">Annuler</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/marketplace.js"></script>
+</body>
+</html>
